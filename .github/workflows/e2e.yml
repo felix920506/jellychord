@@ -170,8 +170,13 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Everything in results/ has been passed through the redactor.
+      # Artifact storage occasionally rejects uploads ("The server is busy."),
+      # which would make the report job count a passing track as missing (#96),
+      # so a failed upload is retried once.
       - name: upload results
+        id: upload
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: results-${{ matrix.track }}
@@ -180,6 +185,22 @@ jobs:
             tests/e2e/results-attempt-1
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: wait before retrying upload
+        if: always() && steps.upload.outcome == 'failure'
+        run: sleep 30
+
+      - name: upload results (retry)
+        if: always() && steps.upload.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.track }}
+          path: |
+            tests/e2e/results
+            tests/e2e/results-attempt-1
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
 
   report:
     needs: [plan, e2e]

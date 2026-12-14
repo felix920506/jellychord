@@ -17,7 +17,8 @@ export const TRACK_NAMES = {
   locked: 'Source with locked dependencies (`poetry.lock`)',
 };
 
-// A missing report means the job died before writing one: a harness failure.
+// A missing report means the job died before writing one, or its results
+// could not be uploaded: a harness failure.
 export function normalizeReports(reportsByTrack, expectedTracks) {
   const out = {};
   for (const track of expectedTracks) {
@@ -30,7 +31,7 @@ export function normalizeReports(reportsByTrack, expectedTracks) {
         title: LAYERS.harness.title,
         description: LAYERS.harness.description,
         step: 'job did not produce a report',
-        error: 'The E2E job for this track crashed or was cancelled before writing results.',
+        error: 'The E2E job for this track crashed or was cancelled before writing results, or uploading its results failed.',
       },
       diagnostics: {},
       meta: { track },
