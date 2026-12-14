@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 // Opens / updates / closes GitHub issues from E2E results.
 //
-// Usage: node ci/canary-issue.mjs <dir containing results-<track>/ folders>
+// Usage: node ci/canary-issue.mjs <dir the results-<track> artifacts were downloaded into>
 // Env:   GITHUB_TOKEN, GITHUB_REPOSITORY, RUN_URL, EXPECTED_TRACKS (comma list),
 //        DRY_RUN=1 to print actions instead of performing them.
 
-import { readFile, readdir } from 'node:fs/promises';
-import path from 'node:path';
-
 import { HARNESS_LABEL, LABEL, OUTAGE_LABEL, normalizeReports, planIssueActions } from '../lib/canary-issue.mjs';
+import { loadReports } from '../lib/load-reports.mjs';
 
 const dir = process.argv[2] ?? '.';
 const repo = process.env.GITHUB_REPOSITORY;
@@ -34,28 +32,9 @@ async function gh(method, endpoint, body) {
   return res.status === 204 ? null : res.json();
 }
 
-async function loadReports() {
-  const reports = {};
-  const technical = {};
-  for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-    if (!entry.isDirectory() || !entry.name.startsWith('results-')) continue;
-    const track = entry.name.slice('results-'.length);
-    // artifacts contain results/ (final attempt) and maybe results-attempt-1/
-    for (const sub of ['results', '.']) {
-      try {
-        const base = path.join(dir, entry.name, sub);
-        reports[track] = JSON.parse(await readFile(path.join(base, 'report.json'), 'utf8'));
-        technical[track] = await readFile(path.join(base, 'summary.md'), 'utf8').catch(() => '');
-        break;
-      } catch {
-        // try next layout; a track with no report is treated as missing
-      }
-    }
-  }
-  return { reports: normalizeReports(reports, expected), technical };
-}
-
-const { reports, technical } = await loadReports();
+const loaded = await loadReports(dir);
+const reports = normalizeReports(loaded.reports, expected);
+const technical = loaded.technical;
 const openIssues = dryRun && !token ? [] : await gh('GET', `/issues?labels=${LABEL}&state=open&per_page=100`);
 const actions = planIssueActions({
   reports,
