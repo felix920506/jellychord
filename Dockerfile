@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM python:3.14.10-alpine AS base
+FROM python:3.14.11-alpine AS base
 
 # The bot plays audio through ffmpeg.
 RUN apk add --no-cache ffmpeg
